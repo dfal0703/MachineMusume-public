@@ -105,11 +105,11 @@ def ensure_cert(tls_dir):
 
 
 MIN_TLS = {"1.2": ssl.TLSVersion.TLSv1_2, "1.3": ssl.TLSVersion.TLSv1_3}
-DEFAULT_MIN_TLS = "1.2"
+DEFAULT_MIN_TLS = "1.3"
 
 
 def make_server_context(cert_path, key_path, gate=None, min_tls=DEFAULT_MIN_TLS):
-    """TLS 서버 컨텍스트. gate(SniGate)가 있으면 접속 이름으로 인증서를 고르거나 접속을 닫는다. min_tls 는 최소 TLS 버전("1.2" 기본, "1.3")."""
+    """TLS 서버 컨텍스트. gate(SniGate)가 있으면 접속 이름으로 인증서를 고르거나 접속을 닫는다. min_tls 는 최소 TLS 버전("1.3" 기본, "1.2")."""
     if min_tls not in MIN_TLS:
         raise ValueError(f"최소 TLS 버전은 {', '.join(MIN_TLS)} 중 하나여야 합니다. (받은 값: {min_tls})")
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

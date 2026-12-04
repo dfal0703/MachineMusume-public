@@ -50,7 +50,9 @@ class ResolveHostTests(unittest.TestCase):
 
     def test_회전_예비_인증서와_최소_TLS_인자(self):
         args = machine_server.parse_args([])
-        self.assertEqual((args.min_tls, args.tls_spare_dir), ("1.2", None))                # 기본은 지금과 같다
+        self.assertEqual((args.min_tls, args.tls_spare_dir), ("1.3", None))                # 기본은 1.3
+        self.assertEqual((args.open_register, machine_server.parse_args(["--open-register"]).open_register), (False, True))  # 가입은 기본 닫힘
+        self.assertEqual(machine_server.parse_args(["--min-tls", "1.2"]).min_tls, "1.2")
         self.assertEqual(machine_server.parse_args(["--min-tls", "1.3"]).min_tls, "1.3")
         ok = machine_server.parse_args(["--tls-next-dir", "/n", "--tls-spare-dir", "/s", "--sni-phase", "r"])
         self.assertEqual((ok.sni_phase, ok.tls_spare_dir), ("R", "/s"))                    # R 은 대소문자를 가리지 않는다
@@ -62,7 +64,7 @@ class ResolveHostTests(unittest.TestCase):
         for argv in (["--sni-phase", "R", "--tls-next-dir", "/n"],                       # 예비 인증서 폴더 없이 R
                      ["--tls-spare-dir", "/s"],                                          # 새 인증서 폴더 없이 예비
                      ["--min-tls", "1.1"], ["--min-tls", "1.4"],                         # 모르는 버전
-                     ["--no-tls", "--min-tls", "1.3"], ["--no-tls", "--tls-spare-dir", "/s"]):
+                     ["--no-tls", "--min-tls", "1.2"], ["--no-tls", "--tls-spare-dir", "/s"]):
             with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as cm:
                     machine_server.parse_args(argv)

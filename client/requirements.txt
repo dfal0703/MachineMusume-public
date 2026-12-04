@@ -8,4 +8,4 @@ PySide6_Addons==6.12.0
 mujoco==4.0.1
 numpy==2.5.5
 # wasmtime is needed to compute demo races and to check models locally (sdk, sim.race). Replay-only viewing does not use it.
-wasmtime==50.0.1
+wasmtime==51.0.0

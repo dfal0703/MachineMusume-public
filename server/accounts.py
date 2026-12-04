@@ -38,6 +38,7 @@ SALT_BYTES = 16
 HASH_CONCURRENCY = 2            # 동시에 도는 scrypt 의 수
 MAX_STORED_N = 2 ** 18          # 저장된 해시의 N 이 이보다 크면 검증하지 않는다(깨진/악의적인 값이 메모리를 쓰게 하지 않는다)
 MAX_STORED_R, MAX_STORED_P = 32, 16
+MAX_STORED_MEM = 2 ** 28        # 저장된 해시 하나를 검증할 때 쓰는 메모리(128 x N x r)의 상한 256MiB. N 과 r 의 상한을 따로 두면 곱이 1GiB 까지 된다
 _HASH_SLOTS = threading.BoundedSemaphore(HASH_CONCURRENCY)
 
 
@@ -102,7 +103,8 @@ def _parse_stored(stored):
     if scheme != "scrypt":
         raise ValueError("scrypt 가 아니다")
     n, r, p = int(n), int(r), int(p)
-    if not (2 <= n <= MAX_STORED_N and n & (n - 1) == 0 and 1 <= r <= MAX_STORED_R and 1 <= p <= MAX_STORED_P):
+    if not (2 <= n <= MAX_STORED_N and n & (n - 1) == 0 and 1 <= r <= MAX_STORED_R and 1 <= p <= MAX_STORED_P
+            and 128 * n * r <= MAX_STORED_MEM):
         raise ValueError("비용이 범위를 벗어났다")
     return n, r, p, base64.b64decode(salt_b64), base64.b64decode(hash_b64)
 

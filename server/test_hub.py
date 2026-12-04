@@ -1,6 +1,7 @@
 """hub.py 단위 테스트: 연결/로그인 규칙, 시간 초과, IP 제한, 중복 로그인, 장부 누수.
 시간은 직접 앞으로 돌린다(진짜로 기다리지 않는다). 실행: cd server && python3 -m unittest
 """
+import dataclasses
 import random
 import unittest
 
@@ -103,11 +104,43 @@ class ConnectTests(unittest.TestCase):
     def test_동시_접속_수_상한(self):
         h = Harness(Config(max_conns=3, max_conns_per_addr=99))
         for i in range(3):
-            h.connect(i, addr=f"10.0.0.{i}")
-        a = h.connect(99, addr="10.0.0.99")
+            h.connect(i, addr="10.0.0.1")
+        a = h.connect(99, addr="10.0.0.1")
         self.assertEqual(last(a, 99)["code"], "server_busy")
         self.assertEqual(closed(a), {99})
         self.assertEqual(h.hub.conn_count(), 3)  # 거절된 연결은 장부에 없다
+
+    def test_가득_차면_로그인_전_연결을_가장_많이_쥔_주소의_오래된_것을_내보낸다(self):
+        h = Harness(Config(max_conns=4, max_conns_per_addr=99))
+        h.connect(1, addr="2.2.2.2")
+        for i in (2, 3, 4):
+            h.connect(i, addr="1.1.1.1")
+        a = h.connect(5, addr="3.3.3.3")
+        self.assertEqual((last(a, 2)["code"], closed(a), last(a, 5)["type"]), ("server_busy", {2}, "hello"))
+        a = h.connect(6, addr="1.1.1.1")  # 가장 많이 쥔 주소는 남을 밀어내지 못한다
+        self.assertEqual((last(a, 6)["code"], closed(a)), ("server_busy", {6}))
+        self.assertEqual(h.hub.conn_count(), 4)
+        h.hub.check_invariants()
+
+    def test_로그인한_연결은_내보내지_않는다(self):
+        h = Harness(Config(max_conns=2, max_conns_per_addr=99))
+        for i in (1, 2):
+            h.connect(i, addr=f"1.1.1.{i}")
+            h.login(i, f"user{i}")
+        a = h.connect(3, addr="3.3.3.3")
+        self.assertEqual((last(a, 3)["code"], closed(a)), ("server_busy", {3}))
+
+    def test_가입을_닫으면_새_아이디는_거절하고_있는_계정은_로그인한다(self):
+        h = Harness(Config(allow_register=False, max_conns_per_addr=99))
+        h.connect(1)
+        self.assertEqual(last(h.login(1, "newcomer"), 1)["code"], "register_limited")
+        h.hub.cfg = dataclasses.replace(h.hub.cfg, allow_register=True)
+        h.connect(2)
+        self.assertEqual(last(h.login(2, "member"), 2)["type"], "login_ok")
+        h.hub.disconnect(2)
+        h.hub.cfg = dataclasses.replace(h.hub.cfg, allow_register=False)
+        h.connect(3)
+        self.assertEqual(last(h.login(3, "member"), 3)["type"], "login_ok")
 
     def test_같은_IP_동시_접속_상한(self):
         h = Harness(Config(max_conns_per_addr=2))

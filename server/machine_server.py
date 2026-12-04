@@ -1,10 +1,10 @@
 """머신무스메 서버 (TCP + TLS).
 
-실행:  python3 server/machine_server.py [--host H] [--port P] [--data-dir D] [--no-tls] [--tls-next-dir D2 --sni-phase {off,A,B,C,R} [--tls-spare-dir D3]] [--min-tls {1.2,1.3}]
+실행:  python3 server/machine_server.py [--host H] [--port P] [--data-dir D] [--open-register] [--no-tls] [--tls-next-dir D2 --sni-phase {off,A,B,C,R} [--tls-spare-dir D3]] [--min-tls {1.2,1.3}]
 
 프로토콜의 기준 문서는 docs/PROTOCOL.md 이다. 요약:
     - TCP(기본 7979), 기본은 TLS. 프레임 = 4바이트 big-endian 길이 + UTF-8 JSON (wire.py)
-    - 연결되면 서버가 hello 를 보낸다. 클라이언트는 login(아이디/비밀번호/버전)을 보낸다. 없는 아이디면 계정이 만들어진다.
+    - 연결되면 서버가 hello 를 보낸다. 클라이언트는 login(아이디/비밀번호/버전)을 보낸다. 없는 아이디면 --open-register 로 열어 둔 동안에만 계정이 만들어진다.
     - 규칙(로그인, 시간 초과, 실패 제한, 중복 로그인)은 hub.py, 대표 모델/방/경기/리플레이는 lobby.py, 계정 저장은 accounts.py,
       대표 모델 저장은 models.py. 이 파일은 소켓과 느린 일(워커 호출, 디스크)의 실행만 다룬다.
     - 모델 검증과 경기 계산은 경기 워커(server/worker, 별도 서비스)가 한다. 이쪽은 Unix 소켓으로 부탁하고 결과를 Hub 에 알려 줄 뿐이다.
@@ -406,6 +406,8 @@ def parse_args(argv):
                    help="클라이언트 업데이트 묶음이 있는 릴리스 폴더(<폴더>/update/manifest.json 과 manifest.sig, 목록의 파일들). 없으면 업데이트를 제공하지 않는다")
     p.add_argument("--worker-socket", default=DEFAULT_WORKER_SOCKET,
                    help=f"경기 워커의 Unix 소켓 (기본 {DEFAULT_WORKER_SOCKET}). 없으면 모델 검증과 경기가 worker_unavailable 로 실패한다")
+    p.add_argument("--open-register", action="store_true",
+                   help="새 계정 가입을 연다. 기본은 닫힘(이미 있는 계정만 로그인): 주소를 아는 아무나 계정을 만들고 모델을 올리지 못하게. 가입을 받을 때만 켠다")
     p.add_argument("--no-tls", action="store_true", help="TLS 없이 실행. 같은 PC 안에서 개발/시험할 때만 (비밀번호가 평문으로 오감)")
     p.add_argument("--tls-next-dir", default=None,
                    help="새 인증서를 두는 폴더(옛 인증서와 함께 들고 접속 이름으로 골라 준다). 없으면 새 인증서를 만든다. 지문은 로그에 적지 않고 이 폴더의 fingerprint.txt 에만 둔다")
@@ -415,7 +417,7 @@ def parse_args(argv):
     p.add_argument("--tls-spare-dir", default=None,
                    help="예비 인증서(cert 와 key)가 있는 폴더. 서버는 이것을 만들지 않는다(사용자 PC 에서 만들어 갈아야 할 때 올린다). --tls-next-dir 과 함께 쓴다. 지문은 로그에 적지 않는다")
     p.add_argument("--min-tls", choices=sorted(tlsutil.MIN_TLS), default=tlsutil.DEFAULT_MIN_TLS,
-                   help="최소 TLS 버전(기본 1.2). 1.3 으로 올리면 1.2 로 내리는 공격이 막힌다: 클라이언트와 런처가 모두 1.3 을 쓰는 것을 확인한 뒤에 켠다")
+                   help="최소 TLS 버전(기본 1.3: 1.2 로 내리는 공격을 막는다. 클라이언트와 런처는 1.3 만 쓴다). 옛 프로그램 때문에 필요할 때만 1.2")
     args = p.parse_args(argv)
     if args.no_tls and (args.tls_next_dir or args.tls_spare_dir or args.sni_phase != "off" or args.min_tls != tlsutil.DEFAULT_MIN_TLS):
         p.error("--tls-next-dir, --tls-spare-dir, --sni-phase, --min-tls 는 TLS 를 쓸 때만 의미가 있습니다 (--no-tls 와 함께 쓸 수 없습니다).")
@@ -468,7 +470,7 @@ async def run(args, host):
             log(f"[TLS] 새 인증서{'를 만들었습니다' if next_created else '를 읽었습니다'}. 지문은 로그에 적지 않습니다. (파일: {os.path.join(args.tls_next_dir, tlsutil.FINGERPRINT_NAME)})")
         if sni_gate.has_spare:    # 예비 지문도 로그에 적지 않는다
             log(f"[TLS] 예비 인증서를 읽었습니다. 지문은 로그에 적지 않습니다. (폴더: {args.tls_spare_dir})")
-        log(f"[TLS] 최소 버전 TLS {args.min_tls}" + (" (1.2 로 내리는 접속은 거절합니다)" if args.min_tls == "1.3" else " (기본: 1.3 으로 올리려면 --min-tls 1.3)"))
+        log(f"[TLS] 최소 버전 TLS {args.min_tls}" + (" (1.2 로 내리는 접속은 거절합니다)" if args.min_tls == "1.3" else " (경고: 1.2 접속도 받습니다. 기본은 1.3)"))
         sys.unraisablehook = sni_gate.filter_unraisable(sys.unraisablehook)   # ASCII 가 아닌 접속 이름이 로그를 어지럽히지 않게
         log(f"[TLS] 접속 이름(SNI) 단계 {args.sni_phase}: " + {"off": "문 없음, 이름을 세기만 합니다", "A": "새 이름에는 새 인증서, 나머지는 옛 인증서 (이름 없는 접속도 받음)",
                                                          "B": "이름 없는 접속을 닫습니다", "C": "옛 이름도 닫습니다 (새 이름만 받음)",
@@ -492,7 +494,8 @@ async def run(args, host):
         if code_store is not None:
             info = code_store.info()
             log(f"[UPDATE] 런처 코드 제공: {info['version']} ({info['files']}개 파일, {info['total_size']:,}바이트)")
-    server = Server(store, ssl_context=ssl_ctx, host=host, port=args.port, models=models, worker=worker, updates=update_store, code_updates=code_store, records=records, sni_gate=sni_gate)
+    log("[REGISTER] 새 계정 가입: " + ("열림 (--open-register)" if args.open_register else "닫힘 (이미 있는 계정만 로그인합니다. 열려면 --open-register)"))
+    server = Server(store, hubmod.Config(allow_register=args.open_register), ssl_context=ssl_ctx, host=host, port=args.port, models=models, worker=worker, updates=update_store, code_updates=code_store, records=records, sni_gate=sni_gate)
     try:
         await server.start()
         log(f"[SERVER STARTED] tcp {server.host}:{server.port} tls={'off' if args.no_tls else 'on'} 계정 {store.count()}개 대표 모델 {models.count()}개 훈련 기록 {records.count()}개")

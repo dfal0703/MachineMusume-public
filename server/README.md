@@ -4,7 +4,7 @@
 
 ## 맡는 일
 
-- **계정**: 아이디와 비밀번호를 받아서, 없는 아이디면 계정을 만들고 있으면 로그인한다. (별도 가입 절차 없음)
+- **계정**: 아이디와 비밀번호를 받아서, 없는 아이디면 계정을 만들고 있으면 로그인한다. (별도 가입 절차 없음) **새 계정은 `--open-register` 로 가입을 열어 둔 동안에만** 만들어진다(기본은 닫힘).
 - **대표 모델**: 유저당 **최대 3개**(칸 1~3)를 서버에 둘 수 있고, 같은 칸에 다시 올리면 그 칸만 덮어쓴다. (사용자 결정, 기획 원문의 "유저당 단 하나"에서 바뀜)
 - **공용 데이터와 중계**: 사설 방에서 겨룰 때 필요한 데이터 전달.
 - **클라이언트 업데이트 제공**: 런처가 로그인 전에 받아 가는 **서명된 프로그램 파일 목록과 파일들**(`update_info`, `update_get`). 서버는 내주기만 하고 서명은 하지 않는다 ([launcher/](../launcher/README.md) 참고).
@@ -25,14 +25,14 @@
 실행 (저장소 루트에서, 표준 라이브러리만 쓴다. 인증서를 만들 때만 `openssl` 명령이 필요하다):
 
 ```
-python3 server/machine_server.py --no-tls --data-dir /tmp/mm-dev     # 같은 PC 안에서 개발/시험 (TLS 없음, 127.0.0.1 에만 열림)
-python3 server/machine_server.py                                     # 실제 실행: TLS, 0.0.0.0:7979, 데이터는 server/data/
+python3 server/machine_server.py --no-tls --data-dir /tmp/mm-dev --open-register     # 같은 PC 안에서 개발/시험 (TLS 없음, 127.0.0.1 에만 열림)
+python3 server/machine_server.py                                     # 실제 실행: TLS, 0.0.0.0:7979, 데이터는 server/data/ (새 가입은 닫힘)
 python3 server/machine_server.py --worker-socket /run/machinemusume-worker/worker.sock   # 워커 소켓 (기본값이 이 경로)
 python3 server/machine_server.py --tls-next-dir <폴더> --sni-phase A    # 인증서 교체: 새 인증서(없으면 만든다)를 옛것과 함께 들고 접속 이름으로 골라 준다 (아래)
 ```
 
 **접속 이름(SNI)과 인증서 교체** (`--sni-phase {off,A,B,C,R}`, 기본 `off` = 지금과 같음. 규칙은 [docs/PROTOCOL.md](../docs/PROTOCOL.md) "접속 이름"): `off` 는 문이 없고 이름을 세기만 한다. `A` 는 새 지문에서 만든 이름에 새 인증서를 준다(옛 클라이언트도 이름 없는 접속도 그대로 접속된다).
-`B` 는 이름 없는 접속(인터넷 스캔)을 인증서 없이 닫고, `C` 는 옛 이름도 닫는다. `R`(회전)은 지금 인증서의 이름과 예비 인증서의 이름 둘 다에 **예비 인증서**를 낸다(`--tls-spare-dir`: 서버는 예비 인증서를 만들지 않는다, 사용자 PC 에서 `server/deploy/make-spare-cert.py` 로 만든다). **`--min-tls {1.2,1.3}`**(기본 1.2)로 최소 TLS 버전을 올린다. 자세한 절차는 [deploy/README.md](deploy/README.md) "TLS 1.3 만 받기", "예비 인증서와 회전". `A`~`C` 는 `--tls-next-dir` 이 있어야 하고(없으면 시작을 거부한다), 그 폴더에 인증서가 없으면 새로 만든다(옛 인증서는 건드리지 않는다).
+`B` 는 이름 없는 접속(인터넷 스캔)을 인증서 없이 닫고, `C` 는 옛 이름도 닫는다. `R`(회전)은 지금 인증서의 이름과 예비 인증서의 이름 둘 다에 **예비 인증서**를 낸다(`--tls-spare-dir`: 서버는 예비 인증서를 만들지 않는다, 사용자 PC 에서 `server/deploy/make-spare-cert.py` 로 만든다). **`--min-tls {1.2,1.3}`**(기본 1.3)로 최소 TLS 버전을 정한다. 자세한 절차는 [deploy/README.md](deploy/README.md) "TLS 최소 버전", "예비 인증서와 회전". `A`~`C` 는 `--tls-next-dir` 이 있어야 하고(없으면 시작을 거부한다), 그 폴더에 인증서가 없으면 새로 만든다(옛 인증서는 건드리지 않는다).
 **새 인증서의 지문은 로그에 적지 않는다**: 그 폴더의 `fingerprint.txt` 를 사용자에게 직접 전달한다. 단계는 서버를 다시 시작하며 바꾼다(되돌릴 때도 같다). 핸드셰이크가 시작된 접속은 분당 한 줄 `[SNI] 이름 없음 n, 옛 이름 n, 새 이름 n, 모르는 이름 n (단계 X)` 로 센다(단계를 올릴 근거).
 
 | 파일 | 역할 | 소켓/시계 |

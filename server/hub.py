@@ -12,6 +12,7 @@
 Hub 의 모든 메서드는 한 스레드(이벤트 루프)에서만 부른다.
 """
 import base64
+import collections
 import math
 import os
 import sys
@@ -47,6 +48,7 @@ class Config:
     create_limit: int = 10           # 같은 IP 가 create_window 초 안에 만들 수 있는 새 계정 수
     create_window: float = 86400.0
     max_accounts: int = 200          # 서버 전체 계정 수 상한
+    allow_register: bool = True      # False 면 없는 아이디를 만들지 않는다(register_limited). machine_server.py 는 --open-register 를 줄 때만 True 로 한다
     login_job_timeout: float = 30.0  # 로그인 작업(해시 계산)이 이만큼 안 끝나면 연결을 닫는다 (안전장치)
     # 대표 모델 업로드 (메모리: max_uploads x max_bundle_bytes. 로비 서비스의 메모리 한도(2GB) 안에 들어와야 한다)
     max_bundle_bytes: int = 16 * 1024 * 1024   # sdk.bundle.MAX_BUNDLE_BYTES 와 같다
@@ -254,17 +256,36 @@ class Hub:
         if conn_id in self._conns:
             raise ValueError(f"이미 있는 연결 번호: {conn_id}")
         same_addr = sum(1 for c in self._conns.values() if c.addr == addr)
-        if len(self._conns) >= self.cfg.max_conns or same_addr >= self.cfg.max_conns_per_addr:
+        if same_addr >= self.cfg.max_conns_per_addr:
             return [Send(conn_id, error_msg("server_busy")), Close(conn_id)]
+        actions = []
+        if len(self._conns) >= self.cfg.max_conns:
+            victim = self._waiting_to_drop(addr)
+            if victim is None:
+                return [Send(conn_id, error_msg("server_busy")), Close(conn_id)]
+            actions = [Send(victim, error_msg("server_busy")), Close(victim)]
+            self._drop(victim)
         self._conns[conn_id] = _Conn(conn_id, addr, now, self.cfg.login_timeout)
-        return [Send(conn_id, {
+        return self._flush(actions + [Send(conn_id, {
             "type": "hello",
             "v": wire.PROTOCOL_VERSION,
             "max_frame": self.cfg.max_frame,
             "login_timeout": self.cfg.login_timeout,
             "idle_timeout": self.cfg.idle_timeout,
             "ping_interval": self.cfg.ping_interval,
-        })]
+        })])
+
+    def _waiting_to_drop(self, addr):
+        """자리가 다 찼을 때 addr 의 새 연결에게 내줄 로그인 전 연결의 번호(없으면 None). 로그인 전 연결을 addr 보다 많이 쥔 주소 가운데
+        가장 많이 쥔 곳의 가장 오래된 것이다. 로그인한 연결은 건드리지 않는다. 몇 개의 주소가 로그인하지 않고 자리를 모두 붙잡지 못하게 한다."""
+        waiting = [c for c in self._conns.values() if c.state == NEW]  # 연결한 순서
+        held = collections.Counter(c.addr for c in waiting)
+        if not held:
+            return None
+        top_addr, top = held.most_common(1)[0]
+        if top <= held[addr]:
+            return None
+        return next(c.id for c in waiting if c.addr == top_addr)
 
     def disconnect(self, conn_id):
         """상대가 끊었거나 우리가 닫은 연결을 정리한다. 이미 잊은 연결이면 아무 일도 없다.
@@ -459,7 +480,8 @@ class Hub:
         if password is None:
             return self._err(conn, "invalid_password", rid)
 
-        allow_create = self.limiter.can_create(conn.addr, now) and self.accounts.count() < self.cfg.max_accounts
+        allow_create = (self.cfg.allow_register and self.limiter.can_create(conn.addr, now)
+                        and self.accounts.count() < self.cfg.max_accounts)
         conn.state = LOGGING_IN
         conn.job_started = now
         return [LoginJob(conn.id, conn.addr, user_id, password, allow_create, rid)]

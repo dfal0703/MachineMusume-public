@@ -101,19 +101,26 @@ sudo cat /var/lib/machinemusume/tls-next/fingerprint.txt     # 새 지문: 로�
 - 손으로: `python3 server/deploy/portmap-keeper.py --check`(확인만, 어긋났으면 종료 코드 3), 고치려면 `--check` 없이. 공유기를 못 찾으면 `--control-url <제어 주소> --local-ip <내 주소>` 로 지정한다. 상태: `systemctl list-timers machinemusume-portmap.timer`, `journalctl -u machinemusume-portmap -n 20`.
 - **한계**: 고치는 데 최대 몇 분이 걸린다(그동안은 접속이 안 된다). 공유기가 UPnP 를 지원하지 않거나 꺼 두었으면 동작하지 않는다. 다른 기기가 같은 외부 포트 7979 를 쓰도록 매핑해 두었다면 덮어쓴다. 시험은 `server/test_portmap.py`(로컬 가짜 공유기).
 
-## TLS 1.3 만 받기 (`--min-tls 1.3`)
+## 새 계정 가입 열기와 닫기 (`--open-register`)
 
-서버의 기본 최소 TLS 버전은 1.2 다(지금과 같다). 클라이언트와 런처는 이미 **1.3 만** 맺으므로, **모든 사용자가 새 코드를 받은 것을 확인한 뒤** 서버도 1.3 만 받게 올리면 중간에서 1.2 로 내리는 공격이 막힌다.
+서버는 **기본으로 새 가입을 받지 않는다.** 이미 있는 계정만 로그인한다: 주소를 아는 아무나 계정을 만들고 워커에서 돌 모델을 올리지 못하게 한다. 새 사람을 받을 때만 잠깐 연다.
 
 ```
-sudoedit /etc/machinemusume/server.env       # MM_SERVER_ARGS 에 --min-tls 1.3 을 더한다
-sudo systemctl restart machinemusume-server
+sudoedit /etc/machinemusume/server.env       # MM_SERVER_ARGS 에 --open-register 를 더한다
+sudo systemctl restart machinemusume-server  # [REGISTER] 새 계정 가입: 열림
+# 가입이 끝나면 그 플래그를 지우고 다시 시작한다   [REGISTER] 새 계정 가입: 닫힘
+```
+
+## TLS 최소 버전
+
+서버의 기본 최소 TLS 버전은 **1.3** 이다. 클라이언트와 런처도 **1.3 만** 맺으므로 중간에서 1.2 로 내리는 공격이 막힌다.
+
+```
 journalctl -u machinemusume-server -n 20     # [TLS] 최소 버전 TLS 1.3 (1.2 로 내리는 접속은 거절합니다)
 python3 tools/package/probe_server.py <도메인> <지문> --tls12-only --expect closed     # 사용자가 점검: 1.2 로만 접속하면 닫혀야 한다
 ```
 
-- 되돌리기: 그 플래그를 지우고 다시 시작한다(기본 1.2). 올리기 전에 접속자를 확인한다(재시작은 접속을 끊지만 클라이언트는 1초 안에 다시 접속한다).
-- 아주 옛 클라이언트(TLS 1.3 을 못 쓰는 것)는 이 설정에서 접속하지 못한다. 현재 나간 exe 의 runtime(OpenSSL 3.0 이상)은 1.3 을 쓴다.
+- TLS 1.3 을 못 쓰는 옛 프로그램을 받아야 한다면 `MM_SERVER_ARGS` 에 `--min-tls 1.2` 를 더한다. 현재 나간 exe 의 runtime(OpenSSL 3.0 이상)은 1.3 을 쓴다.
 
 ## 예비 인증서와 회전 (exe 를 다시 나눠 주지 않고 인증서 갈기)
 
@@ -121,9 +128,9 @@ python3 tools/package/probe_server.py <도메인> <지문> --tls12-only --expect
 
 1. **사용자 PC 에서 예비 인증서를 만든다**(서버에는 개인키를 만들지 않는다):
    ```
-   python server/deploy/make-spare-cert.py D:\mm-spare      # 저장소 밖의 폴더. 화면에 지문만 나온다. server.crt 와 server.key 가 만들어진다
+   python server/deploy/make-spare-cert.py $env:USERPROFILE\mm-spare      # 파워셸. 저장소 밖의 자기 사용자 폴더. 화면에 지문만 나온다. server.crt 와 server.key 가 만들어진다
    ```
-   개인키(`server.key`)는 암호로 보호되는 볼륨이나 USB 에 **오프라인으로 보관**한다. **지문은 사용자에게만 직접 전달**하고 저장소, 로그, 메시지에 적지 않는다(클라이언트 PC 가 새 exe 에 `-Fingerprint 주,예비` 로 넣을 때 사용자가 준다).
+   **Windows 에서는 파일 권한 설정(0600)이 적용되지 않아** 폴더의 권한을 그대로 물려받는다(드라이브 바로 아래 폴더는 다른 사용자도 읽을 수 있고, FAT32 USB 에는 권한이 없다). 그래서 자기 사용자 폴더 안에 만들고, 개인키(`server.key`)는 암호로 보호되는 볼륨이나 USB 에 **오프라인으로 옮긴 뒤 원본을 지운다.** **지문은 사용자에게만 직접 전달**하고 저장소, 로그, 메시지에 적지 않는다(클라이언트 PC 가 새 exe 에 `-Fingerprint 주,예비` 로 넣을 때 사용자가 준다).
 2. **갈아야 할 때**(주 인증서가 노출됐거나 만료가 다가올 때): 예비 폴더를 서버에 올리고 단계 `R` 로 시작한다.
    ```
    sudo install -d -m 0700 -o mmserver -g mmserver /var/lib/machinemusume/tls-spare
@@ -145,7 +152,8 @@ python3 tools/package/probe_server.py <도메인> <지문> --tls12-only --expect
 # 한 번: 지금 평문 키를 제자리에서 암호로 보호한다(공개키는 그대로, 12자 이상). 암호는 표준 입력의 첫 줄이다
 sudo python3 launcher/make_update.py protect /etc/machinemusume/update-signing.key --passphrase-stdin
 # 배포할 때마다: 암호를 표준 입력으로 준다(명령행 인자나 환경변수로 주지 않는다)
-printf '%s\n' "$암호" | sudo server/deploy/deploy.sh v0.7.10
+read -rs -p '서명 키 암호: ' MM_PW; echo                       # 암호가 화면과 셸 기록에 남지 않는다
+printf '%s\n' "$MM_PW" | sudo server/deploy/deploy.sh v0.7.10; unset MM_PW
 ```
 
 - 암호가 없거나 틀리면 `deploy.sh` 는 **배포를 시작하기 전에** 끝낸다(서버는 그대로). 평문 키는 옛 방식 그대로 동작한다(경고 없이).

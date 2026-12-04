@@ -66,7 +66,7 @@ py -3.12 -m venv .venv
 ### 서버와 접속
 
 ```
-.venv\Scripts\python server\machine_server.py --no-tls --data-dir <임시 폴더>   # 개발용 로비 서버 (127.0.0.1 에만 열림)
+.venv\Scripts\python server\machine_server.py --no-tls --data-dir <임시 폴더> --open-register   # 개발용 로비 서버 (127.0.0.1 에만 열림. 새 가입은 --open-register 일 때만)
 .venv\Scripts\python -m client                                                 # 클라이언트 로그인 화면
 ```
 

@@ -268,7 +268,7 @@ class HardeningTests(unittest.TestCase):
         self.assertFalse(accounts.needs_rehash("이상한 값"))
 
     def test_저장된_비용이_상한을_넘거나_이상하면_계산하지_않고_거부한다(self):
-        for stored in ("scrypt$1073741824$8$1$AA==$AA==", "scrypt$1000$8$1$AA==$AA==", "scrypt$1024$8$999$AA==$AA==", "scrypt$1024$0$1$AA==$AA=="):
+        for stored in ("scrypt$1073741824$8$1$AA==$AA==", "scrypt$1000$8$1$AA==$AA==", "scrypt$1024$8$999$AA==$AA==", "scrypt$1024$0$1$AA==$AA==", "scrypt$262144$32$1$AA==$AA=="):
             with mock.patch.object(accounts.hashlib, "scrypt") as fake:
                 self.assertFalse(accounts.verify_password("password1", stored), stored)
                 fake.assert_not_called()

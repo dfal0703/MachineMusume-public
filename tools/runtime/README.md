@@ -11,7 +11,7 @@ powershell -ExecutionPolicy Bypass -File tools\runtime\build_runtime.ps1 -Out C:
 ## 하는 일
 
 1. **임베디드 파이썬 3.12.10**(10.6MB)을 받는다. **SHA-256(`4acbed6d...`)과 Python Software Foundation의 코드 서명을 확인**하고 다르면 멈춘다.
-2. 고정 버전 의존성을 `Lib\site-packages`에 설치한다(바이너리 휠만): PySide6 6.12.0, MuJoCo 4.0.1, numpy 2.5.5, wasmtime 50.0.1.
+2. 고정 버전 의존성을 `Lib\site-packages`에 설치한다(바이너리 휠만): PySide6 6.12.0, MuJoCo 4.0.1, numpy 2.5.5, wasmtime 51.0.0.
 3. 런타임에 쓰지 않는 것을 지운다(아래 표).
 4. `python312._pth`를 쓴다(아래 "발견한 것 1").
 5. 연기 시험: `numpy`, `mujoco`, `wasmtime`, `PySide6`(Qt Quick 3D)를 불러 본다.
@@ -45,7 +45,7 @@ powershell -ExecutionPolicy Bypass -File tools\runtime\build_runtime.ps1 -Out C:
 
 ## 아직 정하지 않은 것, 확인하지 못한 것
 
-- **runtime은 이제 서명된 목록으로 검증된다**(서버 PC, S-14). exe가 품은 `launcher/runtime_manifest.json`(+`.sig`)과 설치된 `runtime\`을 런처가 실행 전마다 대조한다. 목록은 **exe에 넣는 그 zip**으로 만든다: `python launcher\make_runtime.py list distuntime.zip --id <식별값> --out toolsuntimeuntime_list.json`(서명 키는 필요 없다). 서버 PC가 서명하면 `tools\package\make_launcher.ps1 -RuntimeZip distuntime.zip`이 두 파일과 그 zip을 함께 exe에 넣는다. 서명 전에는 검증이 꺼져 있다. 경로 규칙(대괄호, 점으로 시작하는 이름 불가) 때문에 `build_runtime.ps1`이 numpy `f2py` 시험 폴더와 MuJoCo Studio 글꼴을 runtime에서 뺀다. 한계(같은 크기로 바꾼 `.dll`과 수정 시각까지 맞춘 경우, 관리자 권한 공격자, exe 바꿔치기)는 `launcher/README.md`.
+- **runtime은 이제 서명된 목록으로 검증된다**(서버 PC, S-14). exe가 품은 `launcher/runtime_manifest.json`(+`.sig`)과 설치된 `runtime\`을 런처가 실행 전마다 대조한다. 목록은 **exe에 넣는 그 zip**으로 만든다: `python launcher\make_runtime.py list dist\runtime.zip --id <식별값> --out tools\runtime\runtime_list.json`(서명 키는 필요 없다). 서버 PC가 서명하면 `tools\package\make_launcher.ps1 -RuntimeZip dist\runtime.zip`이 두 파일과 그 zip을 함께 exe에 넣는다. 서명 전에는 검증이 꺼져 있다. 경로 규칙(대괄호, 점으로 시작하는 이름 불가) 때문에 `build_runtime.ps1`이 numpy `f2py` 시험 폴더와 MuJoCo Studio 글꼴을 runtime에서 뺀다. 한계(같은 크기로 바꾼 `.dll`과 수정 시각까지 맞춘 경우, 관리자 권한 공격자, exe 바꿔치기)는 `launcher/README.md`.
 - **runtime을 어떻게 배포하는가.** 압축해도 120MB라서 프로그램 파일(약 0.4MB)을 내주는 서버의 업데이트(`update_get`, 연결당 128MiB 한도)에 싣기에는 빠듯하다. 설치 프로그램에 넣거나 별도로 내려받게 하는 방법이 있다. 저장소가 비공개라 GitHub에서 받게 할 수는 없다.
 - **다른 PC에서의 확인.** 이 PC 한 대에서만 확인했다. 그래픽 드라이버가 없거나 오래된 PC, 윈도우 10, 파이썬이 하나도 없는 깨끗한 PC에서 설치해서 돌려 본 적이 없다.
 - 의존성(`client/requirements.txt`)을 바꾸면 runtime을 다시 만들어야 한다. 파이썬 버전이나 임베디드 zip의 해시를 바꿀 때는 스크립트의 `$Version`, `$EmbedSha256`을 함께 고친다.

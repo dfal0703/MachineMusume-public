@@ -69,9 +69,8 @@ Remove-All @("$sp\OpenGL", "$sp\glfw", "$sp\mujoco_studio", "$sp\mujoco_studio_w
 Remove-All (Get-ChildItem $sp -Directory -Filter "*.dist-info" | ForEach-Object FullName)
 # files the signed runtime list (launcher\make_runtime.py) cannot accept because of its path rules, and which nothing uses at run time:
 # numpy's f2py test sources (dot files) and MuJoCo Studio's font (brackets in the name)
-Remove-All @("$sp
-umpy2py	ests")
-Remove-All (Get-ChildItem -LiteralPath "$sp\mujoco\studiossets" -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "Atkinson*" } | ForEach-Object FullName)
+Remove-All @("$sp\numpy\f2py\tests")
+Remove-All (Get-ChildItem -LiteralPath "$sp\mujoco\studio\assets" -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "Atkinson*" } | ForEach-Object FullName)
 
 # 4. sys.path: paths in the _pth file are relative to the file. ".." is the install folder (client, sim, sdk, common live there).
 Set-Content (Join-Path $Out "python312._pth") -Encoding ascii -Value "python312.zip`r`n.`r`nLib\site-packages`r`n.."
