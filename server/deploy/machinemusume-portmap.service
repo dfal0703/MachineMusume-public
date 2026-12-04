@@ -1,0 +1,38 @@
+# 머신무스메 포트 매핑 점검(한 번 보고 끝난다). 2분마다 machinemusume-portmap.timer 가 부른다.
+# 공유기의 TCP 7979 매핑이 이 서버 PC 의 현재 내부 주소를 가리키는지 보고, 어긋났거나 없으면 다시 등록한다(portmap-keeper.py 의 설명).
+# 설정 파일이 필요 없다. 공유기가 UPnP 를 꺼 두었으면 저널에 실패 한 줄만 남는다(서버에는 영향 없음).
+[Unit]
+Description=Machine Musume port mapping keeper (keeps the router's TCP 7979 mapping pointed at this server's current LAN address)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -I -B /opt/machinemusume/current/server/deploy/portmap-keeper.py
+TimeoutStartSec=60
+
+# --- 격리 (아무것도 쓰지 않고 공유기에 요청만 보낸다) ---
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+MemoryMax=64M
+TasksMax=16

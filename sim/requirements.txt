@@ -1,0 +1,5 @@
+# sim dependencies (Python 3.12 or newer: numpy 2.5.5 does not install on 3.11). See sim/README.md
+# arena, training and replay need only these two. race also needs sdk/requirements.txt (wasmtime).
+# Keep this file ASCII only: pip on Korean Windows reads it as cp949 and fails on UTF-8 Korean text.
+mujoco==4.0.1
+numpy==2.5.5

@@ -1,0 +1,57 @@
+# 머신무스메 경기 워커. 남이 올린 모델(WASM)을 서버에서 실행하는 곳이라 가장 강하게 가둔다.
+# 격리 프로필의 근거와 시험은 server/deploy/WORKER_ISOLATION.md, 같은 속성은 worker-profile.sh 에도 있다.
+#
+# 로비 서버(mmserver)와는 Unix 소켓으로만 통신한다. 소켓은 mmipc 그룹만 쓸 수 있다.
+[Unit]
+Description=Machine Musume race worker (runs participants' WASM models in a sandbox)
+
+[Service]
+Type=simple
+User=mmworker
+Group=mmipc
+ExecStart=/opt/machinemusume/worker-venv/bin/python -I -u /opt/machinemusume/current/server/worker/worker_main.py --socket /run/machinemusume-worker/worker.sock --allow-user mmserver
+Restart=on-failure
+RestartSec=3
+
+RuntimeDirectory=machinemusume-worker
+RuntimeDirectoryMode=0750
+UMask=0007
+# 자식(작업) 하나가 메모리 부족으로 죽어도 서비스 전체를 멈추지 않는다. (기본값은 stop: 자식 하나가 OOM 으로 죽으면 워커 전체가 내려간다)
+OOMPolicy=continue
+
+# --- 격리 (worker-profile.sh 와 같은 내용) ---
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+# 일부러 넣지 않은 것: MemoryDenyWriteExecute (wasmtime 의 JIT 이 막힌다), ~@resources (numpy 의 mbind 가 막힌다)
+
+# --- 한도 --- (동시에 2판 x 자식 하나당 메모리 한도 768MB + 워커 본체)
+MemoryMax=3G
+MemorySwapMax=0
+CPUQuota=200%
+TasksMax=64
+LimitNOFILE=256
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

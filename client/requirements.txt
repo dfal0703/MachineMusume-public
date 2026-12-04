@@ -1,0 +1,11 @@
+# Client dependencies (Python 3.12). Rationale and setup: docs/CLIENT_TECH_STACK.md
+#
+# Keep this file ASCII only. pip on Korean Windows reads it as cp949 and fails on UTF-8 Korean text.
+# Do not use the PySide6 meta package (pip install PySide6): it also installs WebEngine and Pdf (+340 MB).
+# Qt Quick 3D ships in PySide6_Addons.
+PySide6_Essentials==6.12.0
+PySide6_Addons==6.12.0
+mujoco==4.0.1
+numpy==2.5.5
+# wasmtime is needed to compute demo races and to check models locally (sdk, sim.race). Replay-only viewing does not use it.
+wasmtime==50.0.1

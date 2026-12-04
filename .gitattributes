@@ -1,0 +1,14 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Windows batch files must keep CRLF line endings
+*.bat text eol=crlf
+# Shell scripts must keep LF (서버 PC가 리눅스일 경우를 대비)
+*.sh text eol=lf
+
+# 바이너리 (줄바꿈 변환이 일어나면 sdk/core.wasm 의 sha256 이 어긋난다)
+*.zip binary
+*.wasm binary
+*.mmb binary
+*.npz binary
+*.png binary

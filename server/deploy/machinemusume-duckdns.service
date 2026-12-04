@@ -1,0 +1,40 @@
+# 머신무스메 DuckDNS 갱신(한 번 실행하고 끝난다). 5분마다 machinemusume-duckdns.timer 가 부른다.
+# 설정 파일 /etc/machinemusume/duckdns.env(root 0600: 이름과 토큰)가 있을 때만 돈다. 서비스는 그 파일을 직접 읽지 못하고 systemd 가 자격 증명으로 넘겨 준다.
+# 설정과 켜는 방법은 server/deploy/README.md "DuckDNS 갱신".
+[Unit]
+Description=Machine Musume DuckDNS updater (registers this server's public IP under the DuckDNS name)
+ConditionPathExists=/etc/machinemusume/duckdns.env
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+LoadCredential=duckdns:/etc/machinemusume/duckdns.env
+ExecStart=/usr/bin/bash /opt/machinemusume/current/server/deploy/duckdns-update.sh
+TimeoutStartSec=60
+
+# --- 격리 (아무것도 쓰지 않고 바깥에 요청 하나만 보낸다) ---
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+MemoryMax=64M
+TasksMax=16

@@ -1,0 +1,12 @@
+# 2분마다 공유기의 TCP 7979 매핑을 점검한다 (machinemusume-portmap.service). deploy.sh 가 켠다(설정 파일이 필요 없다).
+[Unit]
+Description=Run the Machine Musume port mapping keeper every 2 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=2min
+AccuracySec=10s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

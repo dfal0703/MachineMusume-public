@@ -1,0 +1,18 @@
+[package]
+name = "mm_nn_core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# 외부 의존성 없음. exp/tanh 도 직접 구현한다(결과가 어느 PC에서든 같도록, 그리고 빌드에 호스트 링커가 필요 없도록).
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

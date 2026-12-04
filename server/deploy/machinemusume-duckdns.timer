@@ -1,0 +1,12 @@
+# 5분마다 DuckDNS 에 이 서버의 공인 IP 를 등록한다 (machinemusume-duckdns.service). 설정 파일이 있을 때만 켠다: deploy.sh 가 켜고, 없으면 server/deploy/README.md "DuckDNS 갱신".
+[Unit]
+Description=Run the Machine Musume DuckDNS updater every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnCalendar=*:0/5
+RandomizedDelaySec=30
+Persistent=false
+
+[Install]
+WantedBy=timers.target

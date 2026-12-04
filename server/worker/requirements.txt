@@ -1,0 +1,6 @@
+# Race worker dependencies (Python 3.12 or newer). See server/worker/README.md
+# These pins must match tools/bench/requirements.txt, sdk/requirements.txt and sim/requirements.txt (a test checks this).
+# Keep this file ASCII only: pip on Korean Windows reads it as cp949 and fails on UTF-8 Korean text.
+mujoco==4.0.1
+wasmtime==50.0.1
+numpy==2.5.5

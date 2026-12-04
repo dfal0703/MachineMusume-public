@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 비밀 값 / 토큰 (절대 커밋 금지)
+.env
+token*.txt
+
+# 로그 / 백업
+*.log
+*.bak
+
+# 빌드·배포 산출물
+dist/
+build/
+*.spec
+
+# Rust 빌드 폴더 (sdk/nn_core). 빌드 결과인 sdk/core.wasm 은 저장소에 넣는다
+target/
+
+# Qt / C++ 빌드
+*.pro.user
+build-*/
+CMakeUserPresets.json
+
+# 에디터 / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 서버 런타임 데이터 (계정, 업로드된 대표 모델 등) - 저장소에 넣지 않는다
+server/data/
+*.db
+*.sqlite3
+
+# 로컬에서 학습한 모델 (대표 모델은 서버에 업로드하는 방식)
+models/
+
+# 서명 키와 개인키는 절대 커밋하지 않는다 (공개키 launcher/update_public_key.txt 만 커밋한다)
+*.key
+*.pem
+update-signing.key

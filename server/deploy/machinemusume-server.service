@@ -1,0 +1,57 @@
+# 머신무스메 로비 서버 (TCP+TLS, 7979). 설치와 배포는 server/deploy/README.md 의 deploy.sh 가 한다.
+#
+# 이 서버는 외부에 열리므로 전용 계정(mmserver)으로 돌리고, 개인 파일이 보이지 않게 하고,
+# 서버가 하는 일(소켓 열기, 자기 데이터 폴더 쓰기)에 필요한 것만 남기고 모두 막는다.
+[Unit]
+Description=Machine Musume lobby server (TCP+TLS 7979)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mmserver
+Group=mmserver
+# 운영에서 바꾸는 플래그(인증서 교체의 접속 이름 단계 등)는 /etc/machinemusume/server.env 의 MM_SERVER_ARGS 에 둔다. 파일이 없으면 지금과 같다.
+# deploy.sh 가 이 유닛 파일을 매번 덮어써서, 플래그를 여기에 직접 적으면 다음 배포에서 사라진다. server/deploy/README.md "인증서 교체" 참고.
+EnvironmentFile=-/etc/machinemusume/server.env
+ExecStart=/usr/bin/python3 -I -u /opt/machinemusume/current/server/machine_server.py --host 0.0.0.0 --port 7979 --data-dir /var/lib/machinemusume --worker-socket /run/machinemusume-worker/worker.sock --update-dir /opt/machinemusume/current $MM_SERVER_ARGS
+Restart=on-failure
+RestartSec=3
+
+# 계정 DB 와 TLS 개인키가 들어가는 곳: /var/lib/machinemusume (소유자만 읽고 쓴다)
+StateDirectory=machinemusume
+StateDirectoryMode=0700
+UMask=0077
+
+# --- 격리 ---
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+# --- 한도 ---
+# 메모리: 업로드(동시 4개 x 16MiB, 받으며 복사) + 진행 중인 경기(4판 x 모델 합 32MiB, 워커로 보내며 복사) + 보관 중인 리플레이(20판 x 최대 16MiB)
+# 의 최악이 약 0.85GB 이고 파이썬 기본 사용량이 더해진다. 평소에는 수십 MB 지만 한도에 닿으면 서비스가 죽으므로 여유를 둔다.
+MemoryMax=2G
+TasksMax=128
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target
