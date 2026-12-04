@@ -2,7 +2,21 @@
 
 **머신러닝 + 우마무스메.** 참가자가 직접 만든 모델이 3D 물리 유닛의 관절을 조종해 달리고, 그 모델끼리 사설 방에서 승부를 겨루는 소규모(약 10명) 게임입니다.
 
+## 화면
+
+| 런처 | 로그인 |
+|---|---|
+| <img src="./docs/screenshots/launcher.png" width="430" alt="런처: 업데이트를 마치고 게임 실행을 기다리는 화면"> | <img src="./docs/screenshots/login.png" width="280" alt="로그인 화면"> |
+
+**메인 화면 (내 모델)**
+
+<img src="./docs/screenshots/main.png" width="720" alt="로그인한 뒤의 내 모델 화면">
+
+**경기 화면**
+
 ![경기 화면](./client/viewer/screenshots/race.png)
+
+런처와 메인 화면은 이 PC의 시험 서버와 예시 모델로 찍었습니다.
 
 ## 규칙
 
